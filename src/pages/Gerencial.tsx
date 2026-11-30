@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  ResponsiveContainer, BarChart, Bar, LineChart, Line, PieChart, Pie, Cell,
+  ResponsiveContainer, BarChart, Bar, LineChart, Line,
   XAxis, YAxis, CartesianGrid, Tooltip, Legend,
 } from 'recharts'
 import { supabase } from '../lib/supabase'
@@ -26,11 +26,6 @@ interface LinhaReserva {
   competencia_mes: number
   competencia_ano: number
 }
-
-const CORES_CATEGORIAS = [
-  '#2563EB', '#E11D48', '#16A34A', '#B45309', '#7C3AED',
-  '#0891B2', '#DB2777', '#65A30D', '#EA580C', '#4F46E5',
-]
 
 function seq(ano: number, mes: number) {
   return ano * 12 + mes
@@ -130,14 +125,10 @@ export default function Gerencial() {
       const comprometimentoPrevPrev =
         receitaPrevistoSemEmprestimo > 0 ? (despesaPrevisto / receitaPrevistoSemEmprestimo) * 100 : null
 
-      // Salário x PJ x Outras, em proporção da receita do mês (sem empréstimo)
+      // Salário (receita fixa) do mês
       const salarioEfetivo = receitas
         .filter((t) => nomeCategoria(t.categoria_id) === 'Salário')
         .reduce((s, t) => s + valorEfetivoRealizado(t), 0)
-      const pjEfetivo = receitas
-        .filter((t) => nomeCategoria(t.categoria_id) === 'PJ')
-        .reduce((s, t) => s + valorEfetivoRealizado(t), 0)
-      const outrasEfetivo = receitaSemEmprestimo - salarioEfetivo - pjEfetivo
 
       // Reserva do mês: depósito sai do saldo (empilha na coluna de despesa) e
       // resgate volta pro saldo (empilha na coluna de receita).
@@ -164,9 +155,6 @@ export default function Gerencial() {
         comprometimento,
         comprometimentoPrevReal,
         comprometimentoPrevPrev,
-        salarioPct: receitaSemEmprestimo > 0 ? (salarioEfetivo / receitaSemEmprestimo) * 100 : 0,
-        pjPct: receitaSemEmprestimo > 0 ? (pjEfetivo / receitaSemEmprestimo) * 100 : 0,
-        outrasPct: receitaSemEmprestimo > 0 ? (outrasEfetivo / receitaSemEmprestimo) * 100 : 0,
       }
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -208,34 +196,6 @@ export default function Gerencial() {
       }
     })
   }, [meses, transacoes, reserva, saldoInicialGeral, inicioSeq])
-
-  // ---------- Gráfico 4: Despesas por categoria no período (donut) ----------
-  const dadosCategorias = useMemo(() => {
-    const despesasNoPeriodo = transacoes.filter(
-      (t) =>
-        t.tipo === 'despesa' &&
-        seq(t.competencia_ano, t.competencia_mes) >= inicioSeq &&
-        seq(t.competencia_ano, t.competencia_mes) <= fimSeq
-    )
-    const porCategoria = new Map<string, number>()
-    for (const t of despesasNoPeriodo) {
-      const nome = nomeCategoria(t.categoria_id)
-      porCategoria.set(nome, (porCategoria.get(nome) ?? 0) + valorEfetivoRealizado(t))
-    }
-    const lista = [...porCategoria.entries()]
-      .map(([nome, valor]) => ({ nome, valor }))
-      .filter((c) => c.valor > 0)
-      .sort((a, b) => b.valor - a.valor)
-
-    const TOP = 8
-    if (lista.length <= TOP) return lista
-    const principais = lista.slice(0, TOP)
-    const outros = lista.slice(TOP).reduce((s, c) => s + c.valor, 0)
-    return [...principais, { nome: 'Outros', valor: outros }]
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [transacoes, inicioSeq, fimSeq, categories])
-
-  const totalCategorias = dadosCategorias.reduce((s, c) => s + c.valor, 0)
 
   return (
     <div>
@@ -374,54 +334,6 @@ export default function Gerencial() {
                 />
               </LineChart>
             </ResponsiveContainer>
-          </div>
-
-          <div className="ledger-card chart-card">
-            <h3 className="chart-title">Receitas: Salário x PJ (% do mês)</h3>
-            <p className="chart-caption">Não considera "Empréstimo" como renda. Meses com 💰 tiveram entrada de empréstimo.</p>
-            <ResponsiveContainer width="100%" height={280}>
-              <BarChart data={dadosMensais}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
-                <XAxis dataKey="competencia" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => `${v}%`} width={50} domain={[0, 100]} />
-                <Tooltip formatter={(v) => `${Number(v).toFixed(0)}%`} />
-                <Legend />
-                <Bar dataKey="salarioPct" name="Salário" stackId="r" fill="var(--color-primary)" />
-                <Bar dataKey="pjPct" name="PJ" stackId="r" fill="var(--color-receita)" />
-                <Bar dataKey="outrasPct" name="Outras" stackId="r" fill="var(--color-gold)" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-
-          <div className="ledger-card chart-card">
-            <h3 className="chart-title">Despesas por categoria no período</h3>
-            {dadosCategorias.length === 0 ? (
-              <p className="empty-state">Nada lançado nesse período.</p>
-            ) : (
-              <ResponsiveContainer width="100%" height={280}>
-                <PieChart>
-                  <Pie
-                    data={dadosCategorias}
-                    dataKey="valor"
-                    nameKey="nome"
-                    innerRadius={60}
-                    outerRadius={95}
-                    paddingAngle={2}
-                  >
-                    {dadosCategorias.map((_, i) => (
-                      <Cell key={i} fill={CORES_CATEGORIAS[i % CORES_CATEGORIAS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    formatter={(v, nome) => [
-                      formatBRL(Number(v)) + ` (${totalCategorias > 0 ? ((Number(v) / totalCategorias) * 100).toFixed(0) : 0}%)`,
-                      String(nome),
-                    ]}
-                  />
-                  <Legend />
-                </PieChart>
-              </ResponsiveContainer>
-            )}
           </div>
         </div>
       )}
