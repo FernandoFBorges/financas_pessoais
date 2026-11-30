@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  ResponsiveContainer, BarChart, Bar, LineChart, Line,
+  ResponsiveContainer, BarChart, Bar, LineChart, Line, Cell, ReferenceLine,
   XAxis, YAxis, CartesianGrid, Tooltip, Legend,
 } from 'recharts'
 import { supabase } from '../lib/supabase'
@@ -90,7 +90,7 @@ export default function Gerencial() {
 
   // ---------- Gráfico 1: Receita x Despesa (efetivo) por competência ----------
   // ---------- Gráfico 3: Fixas x Variáveis ----------
-  // ---------- Gráfico novo: % da renda comprometida com despesas ----------
+  // ---------- Resultado do mês (sobra ou falta, em R$ e em %) ----------
   const dadosMensais = useMemo(() => {
     return meses.map(({ mes, ano }) => {
       const doMes = transacoes.filter((t) => t.competencia_mes === mes && t.competencia_ano === ano)
@@ -111,19 +111,9 @@ export default function Gerencial() {
       const teveEmprestimo = receitasEmprestimo.some((t) => valorEfetivoRealizado(t) > 0)
       const receitaSemEmprestimo = receitaEfetivo - receitasEmprestimo.reduce((s, t) => s + valorEfetivoRealizado(t), 0)
 
-      const comprometimento = receitaSemEmprestimo > 0 ? (despesaEfetivo / receitaSemEmprestimo) * 100 : null
-
-      // Versões com a despesa PREVISTA (o que estava planejado gastar), contra a
-      // receita real e contra a receita prevista — ambas sem empréstimo, igual à
-      // linha original, pra as três serem comparáveis.
-      const despesaPrevisto = despesas.reduce((s, t) => s + Number(t.valor), 0)
-      const receitaPrevistoSemEmprestimo = receitas
-        .filter((t) => nomeCategoria(t.categoria_id) !== 'Empréstimo')
-        .reduce((s, t) => s + Number(t.valor), 0)
-      const comprometimentoPrevReal =
-        receitaSemEmprestimo > 0 ? (despesaPrevisto / receitaSemEmprestimo) * 100 : null
-      const comprometimentoPrevPrev =
-        receitaPrevistoSemEmprestimo > 0 ? (despesaPrevisto / receitaPrevistoSemEmprestimo) * 100 : null
+      // Resultado do mês = o que sobrou (ou faltou): receita real (sem empréstimo) menos despesa real.
+      const resultado = receitaSemEmprestimo - despesaEfetivo
+      const resultadoPct = receitaSemEmprestimo > 0 ? (resultado / receitaSemEmprestimo) * 100 : null
 
       // Salário (receita fixa) do mês
       const salarioEfetivo = receitas
@@ -152,13 +142,26 @@ export default function Gerencial() {
         receitaVariavel: receitaSemEmprestimo - salarioEfetivo,
         fixas: despesaFixaEfetivo,
         variaveis: despesaVariavelEfetivo,
-        comprometimento,
-        comprometimentoPrevReal,
-        comprometimentoPrevPrev,
+        resultado,
+        resultadoPct,
+        // limitado a ±200% só pro desenho (mês com receita quase zero estouraria a escala)
+        resultadoPctGrafico: resultadoPct == null ? null : Math.max(-200, Math.min(200, resultadoPct)),
       }
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [meses, transacoes, reserva, categories])
+
+  // Duas escalas (R$ e %) com o zero no mesmo ponto: domínio simétrico em volta do zero.
+  const escalaResultado = useMemo(() => {
+    const bonito = (x: number) => {
+      if (x <= 0) return 1
+      const passo = Math.pow(10, Math.floor(Math.log10(x))) / 2
+      return Math.ceil(x / passo) * passo
+    }
+    const maxR = Math.max(0, ...dadosMensais.map((d) => Math.abs(d.resultado)))
+    const maxP = Math.max(0, ...dadosMensais.map((d) => Math.abs(d.resultadoPctGrafico ?? 0)))
+    return { valor: bonito(maxR), pct: bonito(maxP) }
+  }, [dadosMensais])
 
   // ---------- Gráfico 2: Saldo acumulado — Geral e Reserva juntos ----------
   const dadosSaldo = useMemo(() => {
@@ -291,49 +294,64 @@ export default function Gerencial() {
           </div>
 
           <div className="ledger-card chart-card">
-            <h3 className="chart-title">% da renda comprometida com despesas</h3>
+            <h3 className="chart-title">Resultado do mês — sobra ou falta</h3>
             <p className="chart-caption">
-              Não considera "Empréstimo" como renda (nem na receita real, nem na prevista). Meses com 💰 tiveram
-              entrada de empréstimo. Linhas tracejadas usam a despesa prevista.
+              Receita real (sem "Empréstimo") menos despesa real. Barra forte = valor em R$ (eixo da esquerda); barra
+              clara = % da receita do mês (eixo da direita). Verde = sobrou, vermelho = faltou. Meses com 💰 tiveram
+              entrada de empréstimo.
             </p>
             <ResponsiveContainer width="100%" height={280}>
-              <LineChart data={dadosMensais}>
+              <BarChart data={dadosMensais}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
                 <XAxis dataKey="competencia" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => `${v}%`} width={50} />
-                <Tooltip formatter={(v) => (v == null ? 'sem receita' : `${Number(v).toFixed(0)}%`)} />
-                <Legend />
-                <Line
-                  type="monotone"
-                  dataKey="comprometimento"
-                  name="Despesa real ÷ receita real"
-                  stroke="var(--color-despesa)"
-                  strokeWidth={2.5}
-                  dot={{ r: 3 }}
-                  connectNulls={false}
+                <YAxis
+                  yAxisId="valor"
+                  tick={{ fontSize: 11 }}
+                  tickFormatter={(v) => formatBRL(v)}
+                  width={80}
+                  domain={[-escalaResultado.valor, escalaResultado.valor]}
+                  tickCount={5}
                 />
-                <Line
-                  type="monotone"
-                  dataKey="comprometimentoPrevReal"
-                  name="Despesa prevista ÷ receita real"
-                  stroke="var(--color-gold)"
-                  strokeWidth={2}
-                  strokeDasharray="6 4"
-                  dot={{ r: 2.5 }}
-                  connectNulls={false}
+                <YAxis
+                  yAxisId="pct"
+                  orientation="right"
+                  tick={{ fontSize: 11 }}
+                  tickFormatter={(v) => `${v}%`}
+                  width={50}
+                  domain={[-escalaResultado.pct, escalaResultado.pct]}
+                  tickCount={5}
                 />
-                <Line
-                  type="monotone"
-                  dataKey="comprometimentoPrevPrev"
-                  name="Despesa prevista ÷ receita prevista"
-                  stroke="var(--color-primary)"
-                  strokeWidth={2}
-                  strokeDasharray="2 4"
-                  dot={{ r: 2.5 }}
-                  connectNulls={false}
+                <ReferenceLine yAxisId="valor" y={0} stroke="var(--color-ink-soft)" />
+                <Tooltip
+                  formatter={(v, nome, item) => {
+                    const linha = item.payload as { resultadoPct: number | null }
+                    return nome === 'Resultado (R$)'
+                      ? formatBRL(Number(v))
+                      : linha.resultadoPct == null
+                        ? 'sem receita'
+                        : `${linha.resultadoPct.toFixed(0)}%`
+                  }}
                 />
-              </LineChart>
+                <Bar yAxisId="valor" dataKey="resultado" name="Resultado (R$)">
+                  {dadosMensais.map((d, i) => (
+                    <Cell key={i} fill={d.resultado >= 0 ? 'var(--color-receita)' : 'var(--color-despesa)'} />
+                  ))}
+                </Bar>
+                <Bar yAxisId="pct" dataKey="resultadoPctGrafico" name="% da receita">
+                  {dadosMensais.map((d, i) => (
+                    <Cell
+                      key={i}
+                      fill={d.resultado >= 0 ? 'var(--color-receita)' : 'var(--color-despesa)'}
+                      fillOpacity={0.4}
+                    />
+                  ))}
+                </Bar>
+              </BarChart>
             </ResponsiveContainer>
+            <div className="chart-caption" style={{ display: 'flex', gap: 16, justifyContent: 'center', margin: '4px 0 0' }}>
+              <span><span style={{ display: 'inline-block', width: 10, height: 10, background: 'var(--color-ink-soft)', marginRight: 6 }} />Resultado (R$)</span>
+              <span><span style={{ display: 'inline-block', width: 10, height: 10, background: 'var(--color-ink-soft)', opacity: 0.4, marginRight: 6 }} />% da receita</span>
+            </div>
           </div>
         </div>
       )}
