@@ -139,11 +139,23 @@ export default function Gerencial() {
         .reduce((s, t) => s + valorEfetivoRealizado(t), 0)
       const outrasEfetivo = receitaSemEmprestimo - salarioEfetivo - pjEfetivo
 
+      // Reserva do mês: depósito sai do saldo (empilha na coluna de despesa) e
+      // resgate volta pro saldo (empilha na coluna de receita).
+      const reservaDoMes = reserva.filter((r) => r.competencia_mes === mes && r.competencia_ano === ano)
+      const depositoReserva = reservaDoMes
+        .filter((r) => r.tipo === 'deposito')
+        .reduce((s, r) => s + Number(r.valor), 0)
+      const resgateReserva = reservaDoMes
+        .filter((r) => r.tipo === 'resgate')
+        .reduce((s, r) => s + Number(r.valor), 0)
+
       return {
         competencia: competenciaLabel(mes, ano) + (teveEmprestimo ? ' 💰' : ''),
         receita: receitaEfetivo,
         receitaSemEmprestimo,
         receitaEmprestimo: receitaEfetivo - receitaSemEmprestimo,
+        resgateReserva,
+        depositoReserva,
         despesa: despesaEfetivo,
         fixas: despesaFixaEfetivo,
         variaveis: despesaVariavelEfetivo,
@@ -156,7 +168,7 @@ export default function Gerencial() {
       }
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [meses, transacoes, categories])
+  }, [meses, transacoes, reserva, categories])
 
   // ---------- Gráfico 2: Saldo acumulado — Geral e Reserva juntos ----------
   const dadosSaldo = useMemo(() => {
@@ -260,7 +272,10 @@ export default function Gerencial() {
         <div className="gerencial-grid">
           <div className="ledger-card chart-card">
             <h3 className="chart-title">Receita x Despesa por competência</h3>
-            <p className="chart-caption">A parte amarela da receita é o valor de "Empréstimo" — o resto da coluna é receita de verdade.</p>
+            <p className="chart-caption">
+              Na coluna de receita, a parte amarela é "Empréstimo" e a parte azul-turquesa é resgate da reserva; o resto é
+              receita de verdade. Na coluna de despesa, a parte azul é o que foi depositado na reserva no mês.
+            </p>
             <ResponsiveContainer width="100%" height={280}>
               <BarChart data={dadosMensais}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
@@ -269,8 +284,10 @@ export default function Gerencial() {
                 <Tooltip formatter={(v) => formatBRL(Number(v))} />
                 <Legend />
                 <Bar dataKey="receitaSemEmprestimo" name="Receita" stackId="receita" fill="var(--color-receita)" />
-                <Bar dataKey="receitaEmprestimo" name="Empréstimo" stackId="receita" fill="var(--color-gold)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="despesa" name="Despesa" fill="var(--color-despesa)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="receitaEmprestimo" name="Empréstimo" stackId="receita" fill="var(--color-gold)" />
+                <Bar dataKey="resgateReserva" name="Resgate da reserva" stackId="receita" fill="#0891B2" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="despesa" name="Despesa" stackId="despesa" fill="var(--color-despesa)" />
+                <Bar dataKey="depositoReserva" name="Depósito na reserva" stackId="despesa" fill="var(--color-primary)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
