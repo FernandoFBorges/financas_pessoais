@@ -157,6 +157,8 @@ export default function Gerencial() {
         resgateReserva,
         depositoReserva,
         despesa: despesaEfetivo,
+        receitaFixa: salarioEfetivo,
+        receitaVariavel: receitaSemEmprestimo - salarioEfetivo,
         fixas: despesaFixaEfetivo,
         variaveis: despesaVariavelEfetivo,
         comprometimento,
@@ -308,7 +310,11 @@ export default function Gerencial() {
           </div>
 
           <div className="ledger-card chart-card">
-            <h3 className="chart-title">Despesas: Fixas x Variáveis</h3>
+            <h3 className="chart-title">Receitas e Despesas: Fixas x Variáveis</h3>
+            <p className="chart-caption">
+              Receita fixa = Salário; receita variável = as demais (sem "Empréstimo" nem resgate da reserva).
+              Despesa fixa = recorrentes e parceladas; variável = o resto.
+            </p>
             <ResponsiveContainer width="100%" height={280}>
               <BarChart data={dadosMensais}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
@@ -316,8 +322,10 @@ export default function Gerencial() {
                 <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => formatBRL(v)} width={80} />
                 <Tooltip formatter={(v) => formatBRL(Number(v))} />
                 <Legend />
-                <Bar dataKey="fixas" name="Fixas" stackId="d" fill="var(--color-primary)" />
-                <Bar dataKey="variaveis" name="Variáveis" stackId="d" fill="var(--color-gold)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="receitaFixa" name="Receita fixa (Salário)" stackId="r" fill="var(--color-receita)" />
+                <Bar dataKey="receitaVariavel" name="Receita variável" stackId="r" fill="#86EFAC" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="fixas" name="Despesa fixa" stackId="d" fill="var(--color-primary)" />
+                <Bar dataKey="variaveis" name="Despesa variável" stackId="d" fill="var(--color-gold)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
