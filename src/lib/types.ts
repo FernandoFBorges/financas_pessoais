@@ -35,9 +35,19 @@ export interface Transaction {
   created_at: string
 }
 
+export interface Reserva {
+  id: string
+  user_id: string
+  nome: string
+  meta: number | null
+  deposito_mensal: number | null
+  created_at: string
+}
+
 export interface ReservaMovimento {
   id: string
   user_id: string
+  reserva_id: string
   tipo: 'deposito' | 'resgate'
   valor: number
   descricao: string | null

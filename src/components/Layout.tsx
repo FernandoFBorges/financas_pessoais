@@ -38,6 +38,10 @@ export default function Layout({ children }: { children: ReactNode }) {
             <span className="nav-icon">🧾</span>
             <span className="nav-label">Lançamentos</span>
           </NavLink>
+          <NavLink to="/reservas" className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')} title="Reservas">
+            <span className="nav-icon">🏦</span>
+            <span className="nav-label">Reservas</span>
+          </NavLink>
           <NavLink to="/gerencial" className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')} title="Gerencial">
             <span className="nav-icon">📊</span>
             <span className="nav-label">Gerencial</span>

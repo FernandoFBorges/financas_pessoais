@@ -480,3 +480,60 @@ $$;
 
 revoke execute on function resumo_mensal(integer, integer) from public, anon;
 grant execute on function resumo_mensal(integer, integer) to authenticated;
+
+-- =========================================================
+-- Migração — várias reservas (cada uma com nome, meta e depósito mensal)
+-- Rode UMA vez no SQL Editor do Supabase, ANTES de publicar o app novo.
+--
+--  - Cria a tabela "reservas".
+--  - Cada movimento de reserva (depósito/resgate) passa a pertencer a uma reserva.
+--  - Todo o histórico atual vai para uma reserva chamada "Reserva Geral"
+--    (você pode renomear e definir meta/depósito mensal depois, pelo app).
+-- =========================================================
+
+create table if not exists reservas (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users not null default auth.uid(),
+  nome text not null,
+  meta numeric(12, 2),
+  deposito_mensal numeric(12, 2),
+  created_at timestamptz default now(),
+  unique (user_id, nome)
+);
+
+alter table reservas enable row level security;
+
+drop policy if exists "reservas_select_own" on reservas;
+drop policy if exists "reservas_insert_own" on reservas;
+drop policy if exists "reservas_update_own" on reservas;
+drop policy if exists "reservas_delete_own" on reservas;
+
+create policy "reservas_select_own" on reservas
+  for select using (auth.uid() = user_id);
+create policy "reservas_insert_own" on reservas
+  for insert with check (auth.uid() = user_id);
+create policy "reservas_update_own" on reservas
+  for update using (auth.uid() = user_id);
+create policy "reservas_delete_own" on reservas
+  for delete using (auth.uid() = user_id);
+
+-- "restrict": não deixa excluir uma reserva que ainda tem movimentos.
+alter table reserva_movimentos
+  add column if not exists reserva_id uuid references reservas(id) on delete restrict;
+
+-- Quem já tem movimentos ganha a "Reserva Geral"...
+insert into reservas (user_id, nome)
+select distinct user_id, 'Reserva Geral' from reserva_movimentos
+on conflict (user_id, nome) do nothing;
+
+-- ...e todo o histórico vai para ela.
+update reserva_movimentos m
+set reserva_id = r.id
+from reservas r
+where m.reserva_id is null
+  and r.user_id = m.user_id
+  and r.nome = 'Reserva Geral';
+
+alter table reserva_movimentos alter column reserva_id set not null;
+
+create index if not exists reserva_movimentos_reserva_idx on reserva_movimentos (reserva_id);

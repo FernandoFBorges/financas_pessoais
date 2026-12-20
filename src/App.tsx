@@ -9,6 +9,7 @@ import Dashboard from './pages/Dashboard'
 import Configuracoes from './pages/Configuracoes'
 import Parametros from './pages/Parametros'
 import Resumo from './pages/Resumo'
+import Reservas from './pages/Reservas'
 
 const Gerencial = lazy(() => import('./pages/Gerencial'))
 
@@ -37,6 +38,7 @@ function PrivateArea() {
             }
           />
           <Route path="/resumo" element={<Resumo />} />
+          <Route path="/reservas" element={<Reservas />} />
           <Route path="/config" element={<Configuracoes />} />
           <Route path="/parametros" element={<Parametros />} />
           <Route path="*" element={<Navigate to="/" replace />} />

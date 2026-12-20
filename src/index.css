@@ -1721,3 +1721,14 @@ body {
   border: 0;
   background: #f3f6fb;
 }
+
+/* ---------- Reservas (várias, com meta e depósito mensal) ---------- */
+.reservas-page { display: flex; flex-direction: column; gap: 20px; }
+.reservas-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; align-items: start; }
+.reserva-card-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.reserva-nome { margin: 0; font-size: 16px; }
+.reserva-saldo { font-size: 26px; font-weight: 700; color: var(--color-primary); margin: 6px 0 10px; }
+.reserva-barra { height: 10px; border-radius: 999px; background: var(--color-primary-soft); overflow: hidden; }
+.reserva-barra-fill { height: 100%; background: var(--color-primary); border-radius: 999px; }
+.reserva-linha { margin: 8px 0; font-size: 13px; color: var(--color-ink-soft); }
+.reserva-edit { display: flex; flex-direction: column; gap: 10px; }

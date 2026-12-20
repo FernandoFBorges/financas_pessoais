@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { useCompetencia } from '../context/CompetenciaContext'
+import { useReservas } from '../lib/useReservas'
 import { MESES } from '../lib/types'
 
 interface Props {
@@ -10,6 +11,10 @@ interface Props {
 
 export default function ReservaForm({ onSaved, onCancel }: Props) {
   const { mes, ano } = useCompetencia()
+
+  const { reservas } = useReservas()
+  const [reservaEscolhida, setReservaEscolhida] = useState('')
+  const reservaId = reservaEscolhida || reservas[0]?.id || ''
 
   const [tipo, setTipo] = useState<'deposito' | 'resgate'>('deposito')
   const [valor, setValor] = useState('')
@@ -26,6 +31,7 @@ export default function ReservaForm({ onSaved, onCancel }: Props) {
     setSalvando(true)
 
     const { error } = await supabase.from('reserva_movimentos').insert({
+      reserva_id: reservaId,
       tipo,
       valor: Number(valor.replace(',', '.')),
       descricao: descricao || null,
@@ -69,8 +75,17 @@ export default function ReservaForm({ onSaved, onCancel }: Props) {
       </div>
 
       <label className="field">
+        <span>Reserva</span>
+        <select required value={reservaId} onChange={(e) => setReservaEscolhida(e.target.value)}>
+          {reservas.map((r) => (
+            <option key={r.id} value={r.id}>{r.nome}</option>
+          ))}
+        </select>
+      </label>
+
+      <label className="field">
         <span>Descrição (opcional)</span>
-        <input value={descricao} onChange={(e) => setDescricao(e.target.value)} placeholder="Ex: Reserva de emergência" autoFocus />
+        <input value={descricao} onChange={(e) => setDescricao(e.target.value)} placeholder="Ex: Depósito de dezembro" autoFocus />
       </label>
 
       <label className="field">
@@ -99,7 +114,7 @@ export default function ReservaForm({ onSaved, onCancel }: Props) {
       {erro && <p className="msg msg-erro">{erro}</p>}
 
       <div className="form-actions">
-        <button className="btn btn-primary" type="submit" disabled={salvando}>
+        <button className="btn btn-primary" type="submit" disabled={salvando || !reservaId}>
           {salvando ? 'Salvando…' : 'Salvar'}
         </button>
         <button type="button" className="btn btn-ghost" onClick={onCancel}>Cancelar</button>

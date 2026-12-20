@@ -6,6 +6,7 @@ import Modal from '../components/Modal'
 import TransactionForm, { type PrefillData } from '../components/TransactionForm'
 import TransactionColumn from '../components/TransactionColumn'
 import ReservaForm from '../components/ReservaForm'
+import { useReservas } from '../lib/useReservas'
 import { MESES, estaPago, formatBRL, valorEfetivoRealizado, type ReservaMovimento, type Tipo, type Transaction } from '../lib/types'
 
 export default function Dashboard() {
@@ -21,6 +22,7 @@ export default function Dashboard() {
   const [modalTipo, setModalTipo] = useState<Tipo>('despesa')
   const [modalPrefill, setModalPrefill] = useState<PrefillData | null>(null)
   const [modalEditando, setModalEditando] = useState<Transaction | null>(null)
+  const { reservas: listaReservas } = useReservas()
   const [reservaItems, setReservaItems] = useState<ReservaMovimento[]>([])
   const [reservaAcumuladaAnterior, setReservaAcumuladaAnterior] = useState(0)
   const [reservaModalAberto, setReservaModalAberto] = useState(false)
@@ -539,7 +541,10 @@ export default function Dashboard() {
                     <span className={'tag ' + (r.tipo === 'deposito' ? 'tag-despesa' : 'tag-receita')}>
                       {r.tipo === 'deposito' ? 'Depósito' : 'Resgate'}
                     </span>
-                    <span className="reserva-mini-desc">{r.descricao || '—'}</span>
+                    <span className="reserva-mini-desc">
+                      <strong>{listaReservas.find((x) => x.id === r.reserva_id)?.nome ?? 'Reserva'}</strong>
+                      {r.descricao ? ` — ${r.descricao}` : ''}
+                    </span>
                     <span className="mono">{formatBRL(Number(r.valor))}</span>
                     <button className="icon-btn icon-btn-danger" onClick={() => excluirMovimentoReserva(r)} title="Excluir">✕</button>
                   </li>
